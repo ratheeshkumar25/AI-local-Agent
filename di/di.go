@@ -71,7 +71,20 @@ func Init() {
 	switch strings.ToLower(cmd) {
 
 	case "chat":
-		runChat(ag, *repoFlag, *promptFlag)
+		runChat(ag, *repoFlag, *promptFlag, mdl)
+
+	case "switch":
+		if len(os.Args) < 3 {
+			log.Fatalf("switch requires a model name, e.g., myagent switch gemini")
+		}
+		newModel := os.Args[2]
+		fmt.Printf("🔄 Switching to model: %s\n", newModel)
+		newMdl, err := models.LoadModel(newModel)
+		if err != nil {
+			log.Fatalf("failed to switch model: %v", err)
+		}
+		ag = agent.NewAgent(newMdl, toolset)
+		fmt.Println("✔ Switched successfully. You can now use 'chat' or other commands with the new model.")
 
 	case "read":
 		if *pathFlag == "" {
@@ -146,21 +159,45 @@ func runAutoChat() {
 }
 
 // CHAT MODE
-func runChat(ag *agent.Agent, repo string, prompt string) {
-	if prompt == "" {
-		fmt.Println("🤖 Enter prompt:")
-		prompt = readPromptInteractive()
+func runChat(ag *agent.Agent, repo string, prompt string, mdl models.Model) {
+	for {
+		if prompt == "" {
+			fmt.Println("🤖 Enter prompt (type /switch <model> to switch agents, /exit to quit):")
+			prompt = readPromptInteractive()
+		}
+
+		if prompt == "/exit" {
+			fmt.Println("Goodbye!")
+			return
+		}
+
+		// Check for switch command
+		if strings.HasPrefix(prompt, "/switch ") {
+			newModel := strings.TrimSpace(strings.TrimPrefix(prompt, "/switch "))
+			fmt.Printf("🔄 Switching to model: %s\n", newModel)
+			newMdl, err := models.LoadModel(newModel)
+			if err != nil {
+				fmt.Printf("❌ Failed to switch model: %v\n", err)
+				prompt = ""
+				continue
+			}
+			ag = agent.NewAgent(newMdl, ag.Tools)
+			fmt.Println("✔ Switched successfully. Continue chatting with the new model.")
+			prompt = ""
+			continue
+		}
+
+		resp, err := ag.ChatWithRepo(repo, prompt)
+		if err != nil {
+			log.Fatalf("chat failed: %v", err)
+		}
+
+		fmt.Println("===== AI Response =====")
+		fmt.Println(resp)
+
+		askPatchAutoApply(resp)
+		prompt = "" // Reset for next iteration
 	}
-
-	resp, err := ag.ChatWithRepo(repo, prompt)
-	if err != nil {
-		log.Fatalf("chat failed: %v", err)
-	}
-
-	fmt.Println("===== AI Response =====")
-	fmt.Println(resp)
-
-	askPatchAutoApply(resp)
 }
 
 // CLAUDE-STYLE INPUT
@@ -220,6 +257,7 @@ func askPatchAutoApply(resp string) {
 
 	os.WriteFile(file, []byte(content), 0644)
 	fmt.Println("✔ Patch applied.")
+	// Do not exit; allow continued interaction
 }
 
 func extractFilePath(text string) string {

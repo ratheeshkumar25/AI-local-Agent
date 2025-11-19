@@ -34,6 +34,7 @@ func NewGeminiModel() (*GeminiModel, error) {
 	}, nil
 }
 
+// Generate sends the prompt to the Gemini-like endpoint and returns the response.
 func (g *GeminiModel) Generate(ctx context.Context, prompt string) (string, error) {
 	payload := map[string]string{"prompt": prompt}
 	b, _ := json.Marshal(payload)

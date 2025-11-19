@@ -39,7 +39,7 @@ func NewOllamaModel(model string) (*OllamaModel, error) {
 	return &OllamaModel{
 		Model:  model,
 		URL:    url,
-		Client: &http.Client{Timeout: 90 * time.Second},
+		Client: &http.Client{Timeout: 180 * time.Second}, // Increased timeout to handle slower responses
 	}, nil
 }
 
